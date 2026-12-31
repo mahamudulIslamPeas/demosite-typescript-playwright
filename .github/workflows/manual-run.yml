@@ -1,0 +1,143 @@
+name: Playwright — Manual Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      browser:
+        description: "Browser to run tests on"
+        required: true
+        default: chromium
+        type: choice
+        options:
+          - chromium
+          - firefox
+          - webkit
+          - all
+      grep:
+        description: "Tag / grep filter (e.g. @smoke, @regression, @login). Leave blank to run all tests."
+        required: false
+        default: ""
+        type: string
+      spec:
+        description: "Spec path relative to tests/ (e.g. login/login.spec.ts). Leave blank to run all specs."
+        required: false
+        default: ""
+        type: string
+      base_url:
+        description: "Override BASE_URL"
+        required: false
+        default: "https://opensource-demo.orangehrmlive.com"
+        type: string
+      retries:
+        description: "Retries per failing test (overrides the config default of 2)"
+        required: false
+        default: "2"
+        type: choice
+        options:
+          - "0"
+          - "1"
+          - "2"
+
+jobs:
+  playwright:
+    name: "playwright / ${{ inputs.browser }}${{ inputs.grep != '' && format(' [{0}]', inputs.grep) || '' }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    env:
+      CI: "true"
+      BASE_URL: ${{ inputs.base_url }}
+      # Store credentials as repository secrets: Settings → Secrets → Actions
+      TEST_EMAIL: ${{ secrets.TEST_EMAIL }}
+      TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        # Always let Playwright resolve which browsers the config needs.
+        # Covers the case where firefox/webkit projects are uncommented later
+        # without any change to this workflow.
+        run: npx playwright install --with-deps
+
+      - name: Run Playwright tests
+        env:
+          GREP_FILTER: ${{ inputs.grep }}
+          SPEC_PATH: ${{ inputs.spec }}
+        run: |
+          ARGS=("--retries=${{ inputs.retries }}")
+
+          # Project (browser)
+          if [ "${{ inputs.browser }}" != "all" ]; then
+            ARGS+=("--project=${{ inputs.browser }}")
+          fi
+
+          # Tag / grep filter
+          if [ -n "$GREP_FILTER" ]; then
+            ARGS+=("--grep=$GREP_FILTER")
+          fi
+
+          # Specific spec file or folder
+          if [ -n "$SPEC_PATH" ]; then
+            ARGS+=("tests/$SPEC_PATH")
+          fi
+
+          echo "▶ npx playwright test ${ARGS[*]}"
+          npx playwright test "${ARGS[@]}"
+
+      - name: Generate Allure report
+        if: always()
+        run: npx allure generate allure-results --clean -o allure-report
+
+      - name: Upload Playwright HTML report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-${{ inputs.browser }}-${{ github.run_number }}
+          path: playwright-report/
+          retention-days: 30
+
+      - name: Upload Allure HTML report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: allure-report-${{ inputs.browser }}-${{ github.run_number }}
+          path: allure-report/
+          retention-days: 30
+
+      - name: Upload Allure raw results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: allure-results-${{ inputs.browser }}-${{ github.run_number }}
+          path: allure-results/
+          retention-days: 7
+
+      - name: Write job summary
+        if: always()
+        run: |
+          GREP_DISPLAY="${{ inputs.grep }}"
+          SPEC_DISPLAY="${{ inputs.spec }}"
+
+          echo "## Playwright Manual Run" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Input | Value |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Browser | \`${{ inputs.browser }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Grep filter | \`${GREP_DISPLAY:-all tests}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Spec | \`${SPEC_DISPLAY:-all specs}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Base URL | \`${{ inputs.base_url }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Retries | \`${{ inputs.retries }}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Run | [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) |" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "📊 Download artifacts above: **playwright-report-${{ inputs.browser }}-${{ github.run_number }}** · **allure-report-${{ inputs.browser }}-${{ github.run_number }}**" >> "$GITHUB_STEP_SUMMARY"
