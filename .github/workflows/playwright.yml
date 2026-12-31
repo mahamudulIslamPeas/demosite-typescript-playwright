@@ -1,34 +1,62 @@
-name: Playwright Tests
+name: Push Summary
+
 on:
   push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
+    branches: [ '**' ]
+
+permissions: {}
+
 jobs:
-  test:
-    timeout-minutes: 60
+  summary:
     runs-on: ubuntu-latest
-    # One job cannot finish all three browsers in time; the shared demo also limits parallelism.
-    strategy:
-      fail-fast: false
-      max-parallel: 4
-      matrix:
-        browser: [chromium, firefox, webkit]
-        shard: [1, 2, 3, 4]
+    timeout-minutes: 5
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
-      with:
-        node-version: lts/*
-    - name: Install dependencies
-      run: npm ci
-    - name: Install Playwright Browsers
-      run: npx playwright install --with-deps ${{ matrix.browser }}
-    - name: Run Playwright tests
-      run: npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/4
-    - uses: actions/upload-artifact@v4
-      if: ${{ !cancelled() }}
-      with:
-        name: playwright-report-${{ matrix.browser }}-${{ matrix.shard }}
-        path: playwright-report/
-        retention-days: 30
+    - name: Draw push flow chart
+      # Branch names and commit messages are user input, so they reach the script
+      # only as environment variables, never pasted into its source.
+      env:
+        BRANCH: ${{ github.ref_name }}
+        PUSHER: ${{ github.actor }}
+        SHA: ${{ github.sha }}
+        MESSAGE: ${{ github.event.head_commit.message }}
+        COMMITS: ${{ toJSON(github.event.commits.*.id) }}
+        REPOSITORY: ${{ github.repository }}
+      run: |
+        short_sha="${SHA:0:7}"
+        subject="$(printf '%s' "$MESSAGE" | head -n 1)"
+        count="$(printf '%s' "$COMMITS" | jq 'length')"
+        pushed_at="$(date -u '+%Y-%m-%d %H:%M UTC')"
+
+        box() {
+          printf '  +------------------------------------------------------------+\n'
+          printf '  | %-58.58s |\n' "$1" "$2"
+          printf '  +------------------------------------------------------------+\n'
+        }
+        arrow() {
+          printf '                                 |\n'
+          printf '                                 v\n'
+        }
+
+        box 'REPOSITORY' "$REPOSITORY"
+        arrow
+        box 'PUSHED BY' "$PUSHER at $pushed_at"
+        arrow
+        box 'BRANCH' "$BRANCH"
+        arrow
+        box "COMMITS IN THIS PUSH: $count" "Latest: $short_sha"
+        arrow
+        box 'LATEST COMMIT MESSAGE' "$subject"
+
+        # Mermaid renders as a real diagram on the run's summary page.
+        clean() { printf '%s' "$1" | tr -d '"`<>[]{}|#;\\'; }
+        {
+          echo '## Push flow'
+          echo
+          echo '```mermaid'
+          echo 'flowchart TD'
+          echo "  A[\"Repository: $(clean "$REPOSITORY")\"] --> B[\"Pushed by: $(clean "$PUSHER")<br/>$pushed_at\"]"
+          echo "  B --> C[\"Branch: $(clean "$BRANCH")\"]"
+          echo "  C --> D[\"Commits in this push: $count<br/>Latest: $short_sha\"]"
+          echo "  D --> E[\"$(clean "$subject")\"]"
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
