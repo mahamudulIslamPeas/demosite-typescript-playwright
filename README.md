@@ -58,6 +58,33 @@ npx playwright test --ui
 
 ---
 
+## HTML Report
+
+Playwright's built-in report is written to `playwright-report/` on every test run. It needs no build step.
+
+```bash
+# Open the last report in the browser
+npx playwright show-report
+```
+
+---
+
+## Allure Report
+
+Every test run writes its raw results to `allure-results/`.
+
+```bash
+# Build the report
+npx allure generate ./allure-results --clean -o ./allure-report
+
+# Open it in the browser
+npx allure open ./allure-report
+```
+
+> `--clean` clears the old report, not the old results. Delete `allure-results/` before a run if the report should cover that run only.
+
+---
+
 ## Project Structure
 
 ```
@@ -110,3 +137,72 @@ Skills and rules are documented in `.claude/skills/` and `CLAUDE.md`.
 | `ADMIN_PASSWORD` | Admin login password |
 
 Copy `.env.example` → `.env` and fill in the values. Never commit `.env`.
+
+---
+
+## Contributing
+
+### 1. Create a fork
+
+Open the [repository on GitHub](https://github.com/mahamudulIslamPeas/demosite-typescript-playwright) and click **Fork** (top right). This creates a copy under your own account.
+
+### 2. Clone your fork
+
+```bash
+# Replace <your-username> with your GitHub username
+git clone https://github.com/<your-username>/demosite-typescript-playwright.git
+cd demosite-typescript-playwright
+
+# Track the original repository so you can pull in new changes
+git remote add upstream https://github.com/mahamudulIslamPeas/demosite-typescript-playwright.git
+```
+
+Then install and configure the project as described in [Getting Started](#getting-started) (steps 2–4).
+
+### 3. Create a branch
+
+```bash
+git fetch upstream
+git switch -c feature/<short-description> upstream/main
+```
+
+### 4. Make and check your changes
+
+Follow the rules in `CLAUDE.md` and `.claude/skills/`:
+
+- Page objects go in `tests/pages/`, specs in `tests/<module>/`
+- Test titles start with `Case:<module>-<V|I|E><number>` and carry module and type tags
+- Specs contain no locators or `expect()` calls; those belong in page objects
+
+```bash
+npx tsc --noEmit                        # type check
+npx playwright test tests/<module>      # run the affected tests
+```
+
+### 5. Commit, push and open a pull request
+
+```bash
+git add <files>
+git commit -m "test: describe your change"
+git push -u origin feature/<short-description>
+```
+
+On GitHub, click **Compare & pull request** and target the `main` branch of the original repository. In the description, say what changed and which browsers you ran.
+
+---
+
+## Author
+
+**Mahamudul Islam (Peas)**
+
+<a href="mailto:mahamudulpeas@gmail.com">
+  <img src="https://cdn.simpleicons.org/gmail" alt="Email via Gmail" width="32" height="32">
+</a>
+&nbsp;&nbsp;
+<a href="https://www.linkedin.com/in/mahamudul-islam-38bba5183/">
+  <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/linkedin/linkedin-original.svg" alt="LinkedIn profile" width="32" height="32">
+</a>
+&nbsp;&nbsp;
+<a href="https://github.com/mahamudulIslamPeas">
+  <img src="https://cdn.simpleicons.org/github/8957e5" alt="GitHub profile" width="32" height="32">
+</a>
