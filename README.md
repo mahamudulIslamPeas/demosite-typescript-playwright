@@ -140,6 +140,15 @@ Copy `.env.example` → `.env` and fill in the values. Never commit `.env`.
 
 ---
 
+## Future Enhancements
+
+The following are planned and not yet part of this repository:
+
+- **API automation:** API test scripts will be introduced alongside the existing UI tests.
+- **Load testing:** [K6](https://k6.io) load testing scripts will be introduced.
+
+---
+
 ## Contributing
 
 ### 1. Create a fork
